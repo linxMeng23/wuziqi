@@ -33,7 +33,20 @@
       <text class="round-pill" wx:if="{{status !== 'waiting'}}">第 {{round}} 局</text>
     </view>
 
-    <view class="waiting-card card" wx:if="{{status === 'waiting'}}">
+    <friend-challenge wx:if="{{challengeView && challengeView.enabled}}"
+      challenge="{{challengeView}}" busy="{{submitting}}" bind:challengeaction="onChallengeAction" />
+
+    <block wx:if="{{challengePreparing || (challengeView && challengeView.preparing)}}">
+      <view class="state-card card" wx:if="{{!challengeView || !challengeView.preparing}}">
+        <text class="state-title">对局准备中</text>
+        <text class="state-desc">房间尚未开局，暂时不能落子。可以先返回大厅，稍后再进入。</text>
+      </view>
+      <view class="notice warn-notice" wx:if="{{netWarn}}">
+        <text class="notice-text">网络不稳定，正在重连…</text>
+      </view>
+    </block>
+
+    <view class="waiting-card card" wx:elif="{{status === 'waiting'}}">
       <text class="waiting-eyebrow">ROOM CODE</text>
       <text class="waiting-code">{{roomCode}}</text>
       <text class="waiting-title">等待对手加入</text>
