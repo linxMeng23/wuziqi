@@ -1,0 +1,109 @@
+.challenge {
+  margin: 20rpx 0;
+  padding: 30rpx;
+  border: 2rpx solid #e6dccb;
+  border-radius: 28rpx;
+  background: #fffdf8;
+  color: #1f2a24;
+}
+.eyebrow, .title, .hint, .label, .card-text, .status {
+  display: block;
+}
+.eyebrow {
+  color: #9c4925;
+  font-size: 22rpx;
+  font-weight: 600;
+  letter-spacing: 2rpx;
+}
+.title {
+  margin-top: 8rpx;
+  font-size: 36rpx;
+  font-weight: 700;
+}
+.hint, .status {
+  margin-top: 12rpx;
+  font-size: 26rpx;
+  line-height: 1.6;
+  color: #6a6154;
+}
+.label {
+  margin: 24rpx 0 12rpx;
+  font-size: 27rpx;
+  font-weight: 600;
+}
+.card {
+  margin-top: 20rpx;
+  padding: 24rpx;
+  border: 2rpx solid #dec9a8;
+  border-radius: 20rpx;
+  background: #f7eee0;
+}
+.card-text, .candidate {
+  display: block;
+  word-break: break-all;
+}
+.card-text {
+  color: #57391e;
+  font-size: 32rpx;
+  font-weight: 600;
+}
+.candidate {
+  padding: 6rpx 0;
+  font-size: 28rpx;
+}
+.entry {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 80rpx;
+  padding: 0 18rpx;
+  border: 2rpx solid #d7cbb6;
+  border-radius: 16rpx;
+  background: #fff;
+  font-size: 28rpx;
+}
+.btn {
+  box-sizing: border-box;
+  margin: 16rpx 0 0;
+  width: 100%;
+  min-height: 84rpx;
+  padding: 16rpx 20rpx;
+  border-radius: 999rpx;
+  background: #1f2a24;
+  color: #fffdf8;
+  font-size: 29rpx;
+  font-weight: 600;
+  line-height: 1.7;
+}
+.btn::after { border: none; }
+.btn.secondary {
+  background: #fffdf8;
+  color: #414b43;
+  border: 2rpx solid #cfc3af;
+}
+.btn[disabled] {
+  background: #e7e1d6;
+  color: #70695e;
+}
+.options { display: flex; flex-wrap: wrap; }
+.chip {
+  box-sizing: border-box;
+  min-height: 76rpx;
+  max-width: 100%;
+  margin: 0 10rpx 10rpx 0;
+  padding: 14rpx 22rpx;
+  border: 2rpx solid #d7cbb6;
+  border-radius: 16rpx;
+  background: #fffdf8;
+  color: #665a49;
+  font-size: 26rpx;
+  line-height: 1.6;
+  word-break: break-all;
+}
+.chip::after { border: none; }
+.chip.chosen { border-color: #45674e; background: #eaf1e7; color: #25462f; }
+.error { display: block; margin-top: 12rpx; color: #9c3c2d; font-size: 26rpx; }
+.reveal { animation: reveal 200ms ease-out; }
+@keyframes reveal {
+  from { transform: scaleY(0.92); opacity: 0.65; }
+  to { transform: scaleY(1); opacity: 1; }
+}

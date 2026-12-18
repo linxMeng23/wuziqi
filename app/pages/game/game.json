@@ -1,4 +1,6 @@
 {
   "navigationBarTitleText": "对局",
-  "usingComponents": {}
+  "usingComponents": {
+    "friend-challenge": "/components/friend-challenge/index"
+  }
 }

@@ -1,0 +1,48 @@
+<view class="challenge" wx:if="{{challenge && challenge.phase !== 'skipped'}}">
+  <text class="eyebrow">第 {{challenge.round}} 局 · 好友挑战</text>
+
+  <block wx:if="{{challenge.phase === 'offer' || challenge.phase === 'review'}}">
+    <text class="title">{{challenge.phase === 'offer' ? '这局，加点小约定？' : '先看候选卡，再抽签'}}</text>
+    <text class="hint">双方同意同一份候选后，系统只抽一张。两人看完都确认才开始计时。也可以直接下普通局。</text>
+    <block wx:if="{{!editing && challenge.phase === 'review'}}">
+      <view class="card">
+        <text class="candidate" wx:for="{{challenge.candidates}}" wx:key="*this">· {{item}}</text>
+      </view>
+      <button wx:if="{{challenge.canAccept}}" class="btn" data-stamp="{{stamp}}" data-action="accept" bindtap="onAction" disabled="{{busy}}">同意这组候选</button>
+      <text wx:else class="status">已同意这组候选，等待对方。</text>
+    </block>
+    <button wx:if="{{challenge.canPropose && !editing}}" class="btn {{challenge.phase === 'review' ? 'secondary' : ''}}" data-stamp="{{stamp}}" bindtap="onEdit" disabled="{{busy}}">{{challenge.phase === 'review' ? '修改候选' : '挑选挑战卡'}}</button>
+    <block wx:if="{{challenge.canPropose && editing}}">
+      <text class="label">选 2 至 6 张 · 已选 {{selected.length}} 张</text>
+      <view class="options">
+        <button wx:for="{{options}}" wx:key="text" class="chip {{item.selected ? 'chosen' : ''}}" aria-label="{{item.text}}，{{item.selected ? '已选' : '未选'}}" data-stamp="{{stamp}}" data-text="{{item.text}}" bindtap="onTogglePreset" disabled="{{busy}}">{{item.selected ? '✓ ' : '+ '}}{{item.text}}</button>
+      </view>
+      <block wx:if="{{challenge.allowCustom}}">
+        <text class="label">自己写一张（选填）</text>
+        <text class="hint">只写双方都愿意做的小事，不涉及转账、红包或付款。</text>
+        <input class="entry" value="{{draft}}" maxlength="48" aria-label="自定义挑战，不超过24个字" placeholder="写一句轻松的小约定，最多 24 个字" data-stamp="{{stamp}}" bindinput="onInput" disabled="{{busy}}" />
+        <button class="btn secondary" data-stamp="{{stamp}}" bindtap="onAddCustom" disabled="{{busy || !draft}}">加入候选</button>
+      </block>
+      <text class="error" wx:if="{{error}}">{{error}}</text>
+      <button class="btn" data-stamp="{{stamp}}" bindtap="onPropose" disabled="{{busy}}">请对方看这组候选</button>
+      <button class="btn secondary" data-stamp="{{stamp}}" bindtap="onEdit" disabled="{{busy}}">收起，不提交</button>
+    </block>
+  </block>
+
+  <block wx:elif="{{challenge.phase === 'drawn'}}">
+    <text class="title">你们抽到了这张卡</text>
+    <view class="card reveal"><text class="card-text">{{challenge.selectedText}}</text></view>
+    <text class="hint">正常五连分出胜负时，由输的一方自愿完成。不想玩这张卡，可以直接下普通局。</text>
+    <button wx:if="{{challenge.canConfirm}}" class="btn" data-stamp="{{stamp}}" data-action="confirm" bindtap="onAction" disabled="{{busy}}">接受这张卡，准备开局</button>
+    <text wx:else class="status">你已确认，等待对方。</text>
+  </block>
+
+  <block wx:elif="{{challenge.phase === 'active'}}">
+    <text wx:if="{{challenge.isFinished}}" class="status">{{challenge.resultText}}</text>
+    <block wx:elif="{{challenge.isPlaying}}">
+      <text class="label">本局约定</text>
+      <text class="card-text">{{challenge.selectedText}}</text>
+    </block>
+  </block>
+  <button wx:if="{{challenge.canSkip}}" class="btn secondary" data-stamp="{{stamp}}" data-action="skip" bindtap="onAction" disabled="{{busy}}">不玩挑战，直接开局</button>
+</view>

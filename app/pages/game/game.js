@@ -2,10 +2,28 @@ const { cloud } = require('../../utils/cloud')
 const { deriveView, formatClock, parseServerNow } = require('../../utils/game')
 const feedback = require('../../utils/feedback')
 const cloudError = require('../../utils/cloud-error')
+const { makeChallengeView, buildChallengeAction } = require('../../utils/friend-challenge')
 
 const LAST_ROOM_KEY = 'gomoku_last_room'
 const POLL_INTERVAL = 1200
 const TICK_INTERVAL = 250
+
+// 服务端 int 在不同 SDK 版本中可能是数字或数字字符串，不能把空值当成 0。
+function validInt(value, min) {
+  if (typeof value !== 'number' && !(typeof value === 'string' && /^[0-9]+$/.test(value))) return false
+  return Number.isSafeInteger(Number(value)) && Number(value) >= min
+}
+
+function validSnapshot(room, expectedId) {
+  return !!room && room.id != null && (expectedId == null || String(room.id) === String(expectedId)) &&
+    validInt(room.round, 1) && validInt(room.version, 0)
+}
+
+// 新版可两人先入座再准备；即便挑战数据缺失，也不能误显示邀请或解散。
+function isPreparing(room) {
+  return room.status === 'preparing' || (room.status === 'waiting' &&
+    !!room.host_id && !!room.guest_id && room.host_id !== room.guest_id)
+}
 
 function toast(title) {
   wx.showToast({ title: title, icon: 'none', duration: 1800 })
@@ -24,6 +42,8 @@ Page({
     loginError: '',
     roomId: null,
     roomCode: '',
+    challengeView: null,
+    challengePreparing: false,
     status: '',
     statusLabel: '',
     round: 1,
@@ -60,9 +80,12 @@ Page({
     this.myColor = ''
     this.myId = ''
     this.serverOffset = 0
+    this.lastServerTime = -Infinity
     this.pollTimer = null
     this.tickTimer = null
-    this.polling = false
+    this.syncRequest = null
+    this.unloaded = false
+    this.visibilityEpoch = 0
     this.lastVersion = -1
     this.pendingCode = ''
     this.roomId = null
@@ -91,25 +114,28 @@ Page({
   },
 
   onShow() {
+    const resumed = !this.visible
     this.visible = true
-    // 页面重新可见时，不依赖当前 phase：只要已有房间就立即同步一次，
-    // 由 syncRoom 决定是否重建定时器，避免 loading 阶段切后台后卡死。
-    if (this.roomId) this.syncRoom(true)
+    // 初次进入由 boot 在确认登录身份后同步；恢复前台时立即重新读取。
+    if (resumed && this.myId && this.roomId) this.syncRoom(true)
   },
 
   onHide() {
     this.visible = false
+    this.visibilityEpoch++
+    this.syncRequest = null
     this.stopTimers()
   },
 
   onUnload() {
-    this.visible = false
-    this.stopTimers()
+    this.unloaded = true
+    this.onHide()
   },
 
   boot() {
     this.setData({ phase: 'loading', errorMsg: '', loginError: '' })
     cloud.auth.getSession().then((res) => {
+      if (this.unloaded) return
       const uid = sessionUserId(res)
       if (!uid) {
         this.setData({ phase: 'needLogin' })
@@ -140,6 +166,7 @@ Page({
     this.setData({ loggingIn: true, loginError: '' })
     wx.login({
       success: (res) => {
+        if (this.unloaded) return
         const code = res && res.code
         if (!code) {
           this.setData({ loggingIn: false, loginError: '微信登录失败，请重试' })
@@ -152,6 +179,7 @@ Page({
           appid = ''
         }
         cloud.auth.signInWithWechat(code, appid).then((result) => {
+          if (this.unloaded) return
           const error = result && result.error
           if (error) {
             this.setData({ loggingIn: false, loginError: cloudError.messageFrom(error, '登录失败，请重试') })
@@ -159,6 +187,7 @@ Page({
           }
           // 不信任登录响应里的 user，重新读取会话确认身份确实已生效
           return cloud.auth.getSession().then((sessRes) => {
+            if (this.unloaded) return
             const uid = sessionUserId(sessRes)
             if (!uid) {
               this.setData({ loggingIn: false, loginError: '登录未生效，请重试' })
@@ -171,6 +200,7 @@ Page({
         })
       },
       fail: (err) => {
+        if (this.unloaded) return
         console.error('[WorkBuddy Cloud] login failed', JSON.stringify({
           stage: 'wx.login',
           message: (err && err.errMsg) || 'wx.login failed',
@@ -182,17 +212,32 @@ Page({
 
   offsetFrom(data) {
     const t = parseServerNow(data && data.server_now)
-    return isNaN(t) ? this.serverOffset : t - Date.now()
+    if (isNaN(t) || t < this.lastServerTime) return this.serverOffset
+    this.lastServerTime = t
+    return t - Date.now()
   },
 
   applySnapshot(data) {
     const room = data && data.room
-    if (!room) return
+    if (this.unloaded || !validSnapshot(room, this.roomId)) return false
+    const round = Number(room.round)
+    const version = Number(room.version)
+    if (this.room) {
+      const previousRound = Number(this.room.round)
+      if (round < previousRound || (round === previousRound && version < this.lastVersion)) return false
+      // 轮询和操作可交错返回；相同版本只校时，不重复重绘棋盘或触发反馈。
+      if (round === previousRound && version === this.lastVersion && (data.my_color || '') === this.myColor) {
+        this.serverOffset = this.offsetFrom(data)
+        if (this.data.phase !== 'room') this.renderRoom()
+        else if (this.data.netWarn) this.setData({ netWarn: false })
+        return true
+      }
+    }
     this.room = room
     this.myColor = data.my_color || ''
     this.serverOffset = this.offsetFrom(data)
     this.roomId = room.id
-    this.lastVersion = room.version
+    this.lastVersion = version
     try {
       wx.setStorageSync(LAST_ROOM_KEY, room.id)
     } catch (e) {
@@ -200,6 +245,7 @@ Page({
     }
     this.renderRoom()
     this.notifyIfNeeded(room)
+    return true
   },
 
   renderRoom() {
@@ -211,6 +257,8 @@ Page({
       errorMsg: '',
       roomId: room.id,
       roomCode: room.room_code,
+      challengeView: makeChallengeView(room, this.myColor, this.myId),
+      challengePreparing: isPreparing(room),
       status: room.status,
       statusLabel: view.statusLabel,
       round: room.round,
@@ -261,6 +309,7 @@ Page({
   joinByCode(code) {
     this.setData({ phase: 'loading', errorMsg: '' })
     return cloud.database.rpc('gomoku_join_room', { p_code: code }).then((res) => {
+      if (this.unloaded) return
       const error = res && res.error
       const data = res && res.data
       if (error || !data || !data.room) {
@@ -270,52 +319,66 @@ Page({
         })
         return
       }
+      if (!this.applySnapshot(data)) {
+        this.setData({ phase: 'error', errorMsg: '房间数据异常，请重试' })
+        return
+      }
       this.pendingCode = ''
-      this.applySnapshot(data)
       this.startTimers()
     })
   },
 
   syncRoom(initial) {
-    if (!this.roomId) return Promise.resolve()
-    if (!initial && (this.polling || this.data.phase !== 'room')) return Promise.resolve()
-    this.polling = true
-    return cloud.database.rpc('gomoku_sync', { p_room_id: this.roomId }).then((res) => {
-      this.polling = false
+    if (!this.visible || this.unloaded || !this.myId || !this.roomId || this.syncRequest) return Promise.resolve()
+    if (!initial && this.data.phase !== 'room') return Promise.resolve()
+    const roomId = this.roomId
+    const roomAtStart = this.room
+    // 隐藏/退出会撤销此标记；迟到的回调不能影响新一轮同步或重建定时器。
+    const request = {}
+    this.syncRequest = request
+    const finish = (res) => {
+      if (this.syncRequest !== request) return
+      this.syncRequest = null
+      if (!this.visible || this.unloaded || String(this.roomId) !== String(roomId)) return
       const error = res && res.error
       const data = res && res.data
       if (error || !data || !data.room) {
-        if (cloudError.isNetworkError(error)) {
-          // 网络问题不改变对局状态，只提示；轮询继续尝试恢复
-          if (initial) {
-            this.setData({ phase: 'error', errorMsg: cloudError.messageFrom(error) })
-          } else {
-            this.setData({ netWarn: true })
-          }
+        if (this.room !== roomAtStart) {
+          if (!this.pollTimer) this.startTimers()
           return
         }
-        const msg = cloudError.messageFrom(error, '房间不存在或已解散')
+        if (cloudError.isNetworkError(error)) {
+          if (this.room) {
+            this.setData({ netWarn: true })
+          } else {
+            this.setData({ phase: 'error', errorMsg: '网络异常，正在自动重连…' })
+          }
+          if (!this.pollTimer) this.startTimers()
+          return
+        }
         this.stopTimers()
-        if (initial) this.clearLastRoom(this.roomId)
-        this.setData({ phase: 'error', errorMsg: msg })
+        if (initial) this.clearLastRoom(roomId)
+        this.setData({ phase: 'error', errorMsg: cloudError.messageFrom(error, '房间不存在或已解散') })
         return
       }
-      const changed = data.room.version !== this.lastVersion || data.my_color !== this.myColor
-      if (initial || changed) {
-        this.applySnapshot(data)
-      } else {
-        this.serverOffset = this.offsetFrom(data)
-        if (this.data.netWarn) this.setData({ netWarn: false })
+      if (!validSnapshot(data.room, roomId)) {
+        this.stopTimers()
+        this.setData({ phase: 'error', errorMsg: '房间数据异常，请重试' })
+        return
       }
+      this.applySnapshot(data)
       if (!this.pollTimer) this.startTimers()
-    })
+    }
+    return cloud.database.rpc('gomoku_sync', { p_room_id: roomId }).then(
+      finish, () => finish({ error: { status: 0 } }),
+    )
   },
 
   startTimers() {
     this.stopTimers()
     if (!this.visible) return
     this.pollTimer = setInterval(() => {
-      this.syncRoom(false)
+      this.syncRoom(!this.room)
     }, POLL_INTERVAL)
     this.tickTimer = setInterval(() => {
       this.tickClock()
@@ -355,21 +418,35 @@ Page({
   },
 
   runAction(name, params, successToast) {
-    if (this.data.submitting) return Promise.resolve(false)
+    if (!this.visible || this.unloaded || this.data.submitting) return Promise.resolve(false)
+    const epoch = this.visibilityEpoch
     this.setData({ submitting: true })
-    return cloud.database.rpc(name, params).then((res) => {
+    const finish = (res) => {
+      if (this.unloaded) return false
+      this.setData({ submitting: false })
+      if (epoch !== this.visibilityEpoch) {
+        if (this.visible) this.syncRoom(true)
+        return false
+      }
       const error = res && res.error
       const data = res && res.data
-      this.setData({ submitting: false })
       if (error || !data) {
         toast(cloudError.messageFrom(error, '操作失败，请重试'))
         if (!cloudError.isNetworkError(error)) this.syncRoom(false)
         return false
       }
-      this.applySnapshot(data)
+      if (!this.applySnapshot(data)) return false
       if (successToast) toast(successToast)
       return true
-    })
+    }
+    return cloud.database.rpc(name, params).then(finish, () => finish({ error: { status: 0 } }))
+  },
+
+  onChallengeAction(event) {
+    if (this.data.phase !== 'room' || this.data.submitting) return
+    const params = buildChallengeAction(this.data.challengeView, event && event.detail)
+    if (!params) return
+    return this.runAction('gomoku_friend_challenge_v1', params)
   },
 
   onCellTap(event) {
@@ -495,7 +572,9 @@ Page({
     this.runAction('gomoku_request_rematch', { p_room_id: room.id }, '').then((ok) => {
       if (!ok) return
       const next = this.room
-      if (next && next.status === 'playing' && next.round > previousRound) {
+      if (next && next.round > previousRound && isPreparing(next)) {
+        toast('已进入下一局准备阶段')
+      } else if (next && next.status === 'playing' && next.round > previousRound) {
         this.notifiedStatus = 'playing'
         this.lastSeenMoveCount = 0
         toast('新一局开始，双方交换黑白')
@@ -507,7 +586,7 @@ Page({
 
   onCancelRoom() {
     const room = this.room
-    if (!room || room.status !== 'waiting' || this.data.submitting) return
+    if (!room || room.status !== 'waiting' || isPreparing(room) || this.data.submitting) return
     wx.showModal({
       title: '解散房间',
       content: '解散后房间号将失效，好友将无法加入。',
@@ -521,38 +600,42 @@ Page({
 
   cancelAndLeave(room) {
     if (this.data.submitting) return Promise.resolve()
+    const epoch = this.visibilityEpoch
     this.setData({ submitting: true })
     return cloud.database.rpc('gomoku_cancel_room', { p_room_id: room.id }).then((res) => {
+      if (this.unloaded) return
       const error = res && res.error
       this.setData({ submitting: false })
+      if (epoch !== this.visibilityEpoch) return
       if (error) {
         toast(cloudError.messageFrom(error, '解散失败，请重试'))
         return
       }
       this.clearLastRoom(room.id)
-      this.stopTimers()
-      wx.reLaunch({ url: '/pages/index/index' })
+      this.onBackHome()
     })
   },
 
   resignAndLeave(room) {
     if (this.data.submitting) return Promise.resolve()
+    const epoch = this.visibilityEpoch
     this.setData({ submitting: true })
     return cloud.database.rpc('gomoku_resign', { p_room_id: room.id }).then((res) => {
+      if (this.unloaded) return
       const error = res && res.error
       this.setData({ submitting: false })
+      if (epoch !== this.visibilityEpoch) return
       if (error) {
         toast(cloudError.messageFrom(error, '操作失败，请重试'))
         return
       }
-      this.stopTimers()
-      wx.reLaunch({ url: '/pages/index/index' })
+      this.onBackHome()
     })
   },
 
   onLeave() {
     const room = this.room
-    if (!room || room.status === 'finished') {
+    if (!room || room.status === 'finished' || isPreparing(room)) {
       this.onBackHome()
       return
     }
@@ -600,8 +683,9 @@ Page({
   },
 
   onBackHome() {
-    this.stopTimers()
-    wx.reLaunch({ url: '/pages/index/index' })
+    // 路由切换不会同步卸载 Page，先作废本页的请求。
+    this.onHide()
+    wx.reLaunch({ url: '/pages/index/index', fail: () => { if (!this.unloaded) this.onShow() } })
   },
 
   clearLastRoom(roomId) {
