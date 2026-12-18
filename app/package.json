@@ -1,0 +1,16 @@
+{
+  "name": "app",
+  "version": "1.0.0",
+  "description": "",
+  "main": "app.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@tencent-ai/workbuddy-analytics": "^0.1.4",
+    "@tencent-ai/workbuddy-cloud-sdk": "^0.1.4-dev.7a7e653.202612091055"
+  }
+}

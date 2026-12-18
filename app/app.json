@@ -1,0 +1,16 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/game/game"
+  ],
+  "window": {
+    "navigationBarTitleText": "五子棋对战",
+    "navigationBarBackgroundColor": "#1f2a24",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#f4efe4",
+    "backgroundTextStyle": "dark"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

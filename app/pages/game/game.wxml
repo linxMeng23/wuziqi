@@ -1,0 +1,181 @@
+<view class="page">
+  <view class="state-card card" wx:if="{{phase === 'loading'}}">
+    <view class="spinner"></view>
+    <text class="state-title">正在进入房间</text>
+  </view>
+
+  <view class="state-card card" wx:elif="{{phase === 'needLogin'}}">
+    <text class="state-title">登录后加入对局</text>
+    <text class="state-desc">使用微信登录识别你的对局身份，登录成功后会自动进入房间。</text>
+    <button class="primary-btn state-btn" bindtap="onLogin" loading="{{loggingIn}}" disabled="{{loggingIn}}">{{loggingIn ? '登录中…' : '微信登录'}}</button>
+    <text class="error-text" wx:if="{{loginError}}">{{loginError}}</text>
+  </view>
+
+  <view class="state-card card" wx:elif="{{phase === 'error'}}">
+    <view class="state-icon">!</view>
+    <text class="state-title">无法继续对局</text>
+    <text class="state-desc">{{errorMsg}}</text>
+    <button class="primary-btn state-btn" bindtap="onBackHome">返回大厅</button>
+    <button class="ghost-btn state-btn second-btn" bindtap="onRetry">重试</button>
+  </view>
+
+  <block wx:else>
+    <view class="topbar">
+      <view class="topbar-left">
+        <view class="back-hit" bindtap="onLeave">
+          <view class="back-arrow"></view>
+        </view>
+        <view class="room-pill">
+          <text class="room-label">房间</text>
+          <text class="room-code">{{roomCode}}</text>
+        </view>
+      </view>
+      <text class="round-pill" wx:if="{{status !== 'waiting'}}">第 {{round}} 局</text>
+    </view>
+
+    <view class="waiting-card card" wx:if="{{status === 'waiting'}}">
+      <text class="waiting-eyebrow">ROOM CODE</text>
+      <text class="waiting-code">{{roomCode}}</text>
+      <text class="waiting-title">等待对手加入</text>
+      <text class="waiting-desc">把房间号告诉好友，或直接转发邀请给微信好友。好友打开并登录后会自动加入，你执黑先行。</text>
+      <button class="primary-btn waiting-btn" open-type="share">转发邀请</button>
+      <button class="ghost-btn waiting-btn" bindtap="onCancelRoom" disabled="{{submitting}}">解散房间</button>
+    </view>
+
+    <block wx:else>
+      <view class="players">
+        <view class="player {{myColor === 'black' ? 'is-me' : ''}}">
+          <view class="player-head">
+            <view class="stone-chip black"></view>
+            <text class="player-role">黑方</text>
+            <view class="turn-marker" wx:if="{{status === 'playing' && turn === 'black'}}"></view>
+          </view>
+          <text class="player-tag">{{myColor === 'black' ? '你 · 先行' : '对方'}}</text>
+        </view>
+
+        <view class="clock {{remainDanger ? 'danger' : ''}}">
+          <text class="clock-label">每步限时</text>
+          <text class="clock-value">{{remainText}}</text>
+        </view>
+
+        <view class="player player-right {{myColor === 'white' ? 'is-me' : ''}}">
+          <view class="player-head">
+            <view class="stone-chip white"></view>
+            <text class="player-role">白方</text>
+            <view class="turn-marker" wx:if="{{status === 'playing' && turn === 'white'}}"></view>
+          </view>
+          <text class="player-tag">{{myColor === 'white' ? '你 · 后手' : '对方'}}</text>
+        </view>
+      </view>
+
+      <view class="notice request-notice" wx:if="{{undoIncoming}}">
+        <text class="notice-text">对方请求悔棋，撤回刚刚的一手</text>
+        <view class="notice-actions">
+          <button class="mini-btn" data-accept="0" bindtap="onUndoResponse" disabled="{{submitting}}">拒绝</button>
+          <button class="mini-btn solid" data-accept="1" bindtap="onUndoResponse" disabled="{{submitting}}">同意</button>
+        </view>
+      </view>
+      <view class="notice" wx:elif="{{undoWaiting}}">
+        <text class="notice-text">已发送悔棋请求，等待对方回应…</text>
+      </view>
+
+      <view class="notice request-notice" wx:if="{{drawIncoming}}">
+        <text class="notice-text">对方请求求和，同意则本局和棋</text>
+        <view class="notice-actions">
+          <button class="mini-btn" data-accept="0" bindtap="onDrawResponse" disabled="{{submitting}}">拒绝</button>
+          <button class="mini-btn solid" data-accept="1" bindtap="onDrawResponse" disabled="{{submitting}}">同意</button>
+        </view>
+      </view>
+      <view class="notice" wx:elif="{{drawWaiting}}">
+        <text class="notice-text">已发送求和请求，等待对方回应…</text>
+      </view>
+
+      <view class="notice warn-notice" wx:if="{{netWarn}}">
+        <text class="notice-text">网络不稳定，正在重连…</text>
+      </view>
+
+      <view class="result-card {{resultTone}}" wx:if="{{status === 'finished'}}">
+        <text class="result-title">{{resultTitle}}</text>
+        <text class="result-detail">{{resultDetail}}</text>
+        <text class="result-rematch" wx:if="{{rematchIncoming}}">对方也想再来一局，点击下方按钮即可开始，双方交换黑白。</text>
+        <view class="result-actions">
+          <button class="primary-btn result-btn" bindtap="onRematch" disabled="{{submitting || rematchWaiting}}">{{rematchWaiting ? '等待对方同意…' : (rematchIncoming ? '接受再来一局' : '再来一局')}}</button>
+          <button class="ghost-btn result-btn" bindtap="onLeave">换个对手</button>
+        </view>
+      </view>
+
+      <view class="statusbar">
+        <view class="turn-info">
+          <view class="turn-dot {{turn}}" wx:if="{{status === 'playing'}}"></view>
+          <text class="turn-text {{isMyTurn ? 'my-turn' : ''}}">{{turnText}}</text>
+        </view>
+        <text class="moves-text">第 {{movesCount}} 手 · {{myColorText}}</text>
+      </view>
+
+      <view class="board-wrap">
+        <view class="board">
+          <view class="board-grid"></view>
+          <view class="board-rows">
+            <view class="board-row" wx:for="{{rows}}" wx:key="y" wx:for-item="row">
+              <view class="cell {{isMyTurn && status === 'playing' && !cell.c ? 'can-place' : ''}}" wx:for="{{row.cells}}" wx:key="x" wx:for-item="cell" data-x="{{cell.x}}" data-y="{{cell.y}}" bindtap="onCellTap">
+                <view wx:if="{{cell.star}}" class="star"></view>
+                <view wx:if="{{cell.c}}" class="stone {{cell.c}}"></view>
+                <view wx:if="{{cell.last}}" class="last-dot"></view>
+              </view>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view class="dock" wx:if="{{status === 'playing'}}">
+        <button class="dock-btn" bindtap="onUndo" disabled="{{!canUndo || submitting}}">{{undoWaiting ? '等待回应…' : '悔棋'}}</button>
+        <button class="dock-btn" bindtap="onDraw" disabled="{{!canDraw || submitting}}">{{drawWaiting ? '等待回应…' : '求和'}}</button>
+        <button class="dock-btn" bindtap="onResign" disabled="{{submitting}}">认输</button>
+        <view class="dock-menu-wrap">
+          <view class="dock-menu" wx:if="{{menuOpen}}">
+            <view class="dock-menu-item" bindtap="onMenuSettings">设置</view>
+            <view class="dock-menu-item danger" bindtap="onMenuLeave">离开对局</view>
+          </view>
+          <button class="dock-btn dock-more" bindtap="onToggleMenu">更多</button>
+        </view>
+      </view>
+    </block>
+  </block>
+
+  <view class="mask" wx:if="{{settingsOpen}}" bindtap="onCloseSettings">
+    <view class="sheet" catchtap="noop">
+      <view class="sheet-head">
+        <text class="sheet-title">设置</text>
+        <view class="sheet-close" bindtap="onCloseSettings">×</view>
+      </view>
+      <view class="sheet-desc">以下设置仅保存在本机，不影响对手。</view>
+      <view class="setting-row" data-key="sound" bindtap="onToggleSetting">
+        <view class="setting-info">
+          <text class="setting-name">音效</text>
+          <text class="setting-sub">对方落子、胜负结算时播放提示音</text>
+        </view>
+        <view class="switch {{settings.sound ? 'on' : ''}}">
+          <view class="switch-knob"></view>
+        </view>
+      </view>
+      <view class="setting-row" data-key="vibrate" bindtap="onToggleSetting">
+        <view class="setting-info">
+          <text class="setting-name">振动</text>
+          <text class="setting-sub">对方落子时轻振一下</text>
+        </view>
+        <view class="switch {{settings.vibrate ? 'on' : ''}}">
+          <view class="switch-knob"></view>
+        </view>
+      </view>
+      <view class="setting-row" data-key="confirmMove" bindtap="onToggleSetting">
+        <view class="setting-info">
+          <text class="setting-name">落子确认</text>
+          <text class="setting-sub">每次落子弹窗确认，避免误触</text>
+        </view>
+        <view class="switch {{settings.confirmMove ? 'on' : ''}}">
+          <view class="switch-knob"></view>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>

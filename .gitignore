@@ -1,0 +1,23 @@
+# 依赖
+node_modules/
+miniprogram_npm/
+
+# WorkBuddy 内部标记（应用注册信息，不属于源码）
+.workbuddy/
+.wbapp_*.genie
+.wbapp_*.privacy.json
+
+# 微信开发者工具本地文件
+.wechatide/
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# 日志与临时文件
+*.log
+npm-debug.log*
+.tmp/

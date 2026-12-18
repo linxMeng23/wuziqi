@@ -1,0 +1,116 @@
+page {
+  min-height: 100%;
+  background: #f4efe4;
+  color: #1f2a24;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+  font-size: 28rpx;
+  line-height: 1.5;
+}
+
+view,
+text,
+button,
+input {
+  box-sizing: border-box;
+}
+
+button {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  font-family: inherit;
+  line-height: 1.4;
+}
+
+button::after {
+  border: none;
+}
+
+.primary-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 92rpx;
+  padding: 0 40rpx;
+  border-radius: 999rpx;
+  background: #1f2a24;
+  color: #fffdf8;
+  font-size: 30rpx;
+  font-weight: 600;
+  letter-spacing: 2rpx;
+}
+
+.primary-btn[disabled] {
+  background: #b9b3a7;
+  color: #fbf8f1;
+}
+
+.ghost-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 92rpx;
+  padding: 0 40rpx;
+  border: 2rpx solid #d7cbb6;
+  border-radius: 999rpx;
+  background: #fffdf8;
+  color: #1f2a24;
+  font-size: 30rpx;
+  font-weight: 600;
+}
+
+.ghost-btn[disabled] {
+  border-color: #e7dfd0;
+  color: #b3aa9a;
+}
+
+.danger-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 92rpx;
+  padding: 0 40rpx;
+  border: 2rpx solid #e6c4ba;
+  border-radius: 999rpx;
+  background: #fff7f3;
+  color: #a8402f;
+  font-size: 30rpx;
+  font-weight: 600;
+}
+
+.danger-btn[disabled] {
+  border-color: #ecdfd8;
+  color: #c9a79f;
+}
+
+.card {
+  border: 2rpx solid #e6dccb;
+  border-radius: 28rpx;
+  background: #fffdf8;
+  box-shadow: 0 8rpx 24rpx rgba(70, 52, 28, 0.06);
+}
+
+.eyebrow {
+  color: #b4532a;
+  font-size: 22rpx;
+  font-weight: 600;
+  letter-spacing: 4rpx;
+}
+
+.spinner {
+  width: 44rpx;
+  height: 44rpx;
+  border: 6rpx solid #e2d7c3;
+  border-top-color: #b4532a;
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}

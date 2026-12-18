@@ -1,0 +1,70 @@
+<view class="page">
+  <view class="hero">
+    <text class="eyebrow">GOMOKU DUEL</text>
+    <text class="title">五子棋对战</text>
+    <text class="subtitle">两人联机 · 轮流入子 · 五子连珠者胜</text>
+    <view class="hero-stones">
+      <view class="hero-stone b"></view>
+      <view class="hero-stone w"></view>
+      <view class="hero-stone b"></view>
+      <view class="hero-stone w"></view>
+      <view class="hero-stone b"></view>
+    </view>
+  </view>
+
+  <view class="state-panel card" wx:if="{{phase === 'loading'}}">
+    <view class="spinner"></view>
+    <text class="state-title">正在准备棋盘</text>
+  </view>
+
+  <view class="state-panel card" wx:elif="{{phase === 'needLogin'}}">
+    <text class="state-title">登录后开始对弈</text>
+    <text class="state-desc">使用微信登录识别你的对局身份，用于创建房间、加入房间与保存对局。</text>
+    <button class="primary-btn login-btn" bindtap="onLogin" loading="{{loggingIn}}" disabled="{{loggingIn}}">{{loggingIn ? '登录中…' : '微信登录'}}</button>
+    <text class="error-text" wx:if="{{loginError}}">{{loginError}}</text>
+  </view>
+
+  <block wx:else>
+    <view class="panel card">
+      <view class="panel-head">
+        <text class="panel-index">01</text>
+        <text class="panel-title">创建房间</text>
+      </view>
+      <text class="panel-desc">生成一个 6 位房间号，你执黑先行。把房间号或邀请卡片发给好友，等对方加入即可开局。</text>
+      <button class="primary-btn panel-btn" bindtap="onCreateRoom" loading="{{creating}}" disabled="{{creating}}">{{creating ? '正在创建…' : '创建房间'}}</button>
+    </view>
+
+    <view class="panel card">
+      <view class="panel-head">
+        <text class="panel-index">02</text>
+        <text class="panel-title">加入房间</text>
+      </view>
+      <text class="panel-desc">输入好友发来的 6 位房间号，你将执白后手。</text>
+      <view class="join-row">
+        <input class="code-input" type="number" maxlength="6" value="{{joinCode}}" placeholder="6 位房间号" placeholder-class="input-placeholder" confirm-type="done" bindinput="onCodeInput" bindconfirm="onJoinRoom" />
+        <button class="ghost-btn join-btn" bindtap="onJoinRoom">加入</button>
+      </view>
+      <text class="error-text" wx:if="{{joinError}}">{{joinError}}</text>
+    </view>
+
+    <view class="panel continue-panel card" wx:if="{{lastRoomId !== null}}">
+      <view class="continue-info">
+        <text class="panel-title">回到上一局</text>
+        <text class="panel-desc">继续之前的等待或对局。</text>
+      </view>
+      <button class="ghost-btn continue-btn" bindtap="onContinue">继续对局</button>
+    </view>
+
+    <text class="error-text action-error" wx:if="{{actionError}}">{{actionError}}</text>
+
+    <view class="rules-card card">
+      <text class="rules-title">对局规则</text>
+      <view class="rule-item" wx:for="{{rules}}" wx:key="id">
+        <view class="rule-dot"></view>
+        <text class="rule-text">{{item.text}}</text>
+      </view>
+    </view>
+
+    <text class="footnote">房间号是唯一的加入凭证，请只分享给对手。</text>
+  </block>
+</view>

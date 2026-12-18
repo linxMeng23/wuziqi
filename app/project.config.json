@@ -1,0 +1,23 @@
+{
+  "description": "五子棋对战 · 两人联机五子棋小程序",
+  "packOptions": {
+    "ignore": [
+      {
+        "type": "folder",
+        "value": ".workbuddy"
+      }
+    ],
+    "include": []
+  },
+  "setting": {
+    "bundle": false,
+    "es6": true,
+    "minified": true,
+    "postcss": true,
+    "urlCheck": true
+  },
+  "compileType": "miniprogram",
+  "appid": "wxca353e688490ba81",
+  "projectname": "gomoku-duel",
+  "miniprogramRoot": "./"
+}
