@@ -86,6 +86,7 @@ Page({
     this.syncRequest = null
     this.unloaded = false
     this.visibilityEpoch = 0
+    this.resumePending = false
     this.lastVersion = -1
     this.pendingCode = ''
     this.roomId = null
@@ -116,8 +117,14 @@ Page({
   onShow() {
     const resumed = !this.visible
     this.visible = true
-    // 初次进入由 boot 在确认登录身份后同步；恢复前台时立即重新读取。
-    if (resumed && this.myId && this.roomId) this.syncRoom(true)
+    // 恢复前台时立即重新读取。两种情况需要同步：
+    // 1) 身份已确认且已有房间；
+    // 2) 页面在 boot 的登录校验完成前就切到了后台，当时无法启动同步，
+    //    由 enterRoom 记下 resumePending，回到前台后在这里补上。
+    if (resumed && this.roomId && (this.myId || this.resumePending)) {
+      if (this.myId) this.syncRoom(true)
+      else this.enterRoom()
+    }
   },
 
   onHide() {
@@ -151,6 +158,13 @@ Page({
       this.setData({ phase: 'error', errorMsg: '邀请链接无效，请向好友重新索取房间号' })
       return Promise.resolve()
     }
+    // 页面不可见时 syncRoom 会直接返回且不启动定时器。
+    // 记下待恢复标记，交给 onShow 在回到前台后重新进入，避免卡在 loading。
+    if (!this.visible) {
+      this.resumePending = true
+      return Promise.resolve()
+    }
+    this.resumePending = false
     if (this.pendingCode) {
       return this.joinByCode(this.pendingCode)
     }
